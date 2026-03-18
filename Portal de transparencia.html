@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Fluxo Mensal</title>
+
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --secondary: #10b981;
+            --danger: #ef4444;
+            --bg: #f1f5f9;
+            --text: #1e293b;
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 50px; }
+
+        header {
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            color: #fff;
+            padding: 25px 20px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+        /* Filtro de Navegação de Mês */
+        .month-selector {
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .month-selector input {
+            padding: 10px;
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            font-weight: bold;
+            color: var(--primary);
+            cursor: pointer;
+        }
+
+        /* Dashboard */
+        .card {
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
+        .stat-group label { font-size: 0.7rem; color: #64748b; text-transform: uppercase; font-weight: bold; }
+        .stat-value { font-size: 1.5rem; font-weight: 800; }
+        .val-entrada { color: var(--secondary); }
+        .val-saida { color: var(--danger); }
+
+        /* Tabelas */
+        table { width: 100%; border-collapse: separate; border-spacing: 0 8px; }
+        th { text-align: left; padding: 8px; color: #94a3b8; font-size: 0.7rem; text-transform: uppercase; }
+        td { background: #f8fafc; padding: 10px; border-top: 1px solid #f1f5f9; }
+        td:first-child { border-radius: 8px 0 0 8px; }
+        td:last-child { border-radius: 0 8px 8px 0; }
+
+        .table-input { border: none !important; background: transparent !important; width: 100%; font-size: 0.9rem; color: var(--text); }
+        .table-input:focus { background: #fff !important; outline: 1px solid #ddd; border-radius: 4px; }
+
+        .btn-add {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            color: white;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: transform 0.1s;
+        }
+        .btn-ganho { background: var(--secondary); }
+        .btn-gasto { background: var(--danger); }
+        .btn-add:active { transform: scale(0.98); }
+
+        .btn-del { background: none; border: none; color: #cbd5e1; cursor: pointer; font-size: 1.2rem; }
+        .btn-del:hover { color: var(--danger); }
+
+        .empty-msg { text-align: center; padding: 20px; color: #94a3b8; font-size: 0.85rem; }
+
+        @media (max-width: 600px) { .dashboard-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Portal de Transparência Pessoal</h1>
+</header>
+
+<div class="container">
+    
+    <div class="month-selector">
+        <label style="font-weight: bold; color: #64748b;">Mês de Referência:</label>
+        <input type="month" id="filtro-mes" onchange="renderizar()">
+    </div>
+
+    <section class="card">
+        <div class="dashboard-grid">
+            <div class="stat-group">
+                <label>Ganhos (Entradas)</label>
+                <div class="stat-value val-entrada" id="resumo-ganhos">R$ 0,00</div>
+            </div>
+            <div class="stat-group">
+                <label>Gastos (Saídas)</label>
+                <div class="stat-value val-saida" id="resumo-gastos">R$ 0,00</div>
+            </div>
+            <div class="stat-group">
+                <label>Saldo Líquido</label>
+                <div class="stat-value" id="resumo-saldo">R$ 0,00</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" style="border-left: 6px solid var(--secondary);">
+        <h2 style="color: var(--secondary); font-size: 0.8rem; margin-bottom: 15px;">💰 ENTRADAS DESTE MÊS</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th width="15%">Data</th>
+                    <th width="30%">Origem</th>
+                    <th width="20%">Valor</th>
+                    <th width="30%">Descrição</th>
+                    <th width="5%"></th>
+                </tr>
+            </thead>
+            <tbody id="lista-ganhos"></tbody>
+        </table>
+        <button class="btn-add btn-ganho" onclick="adicionar('ganho')">+ Novo Ganho</button>
+    </section>
+
+    <section class="card" style="border-left: 6px solid var(--danger);">
+        <h2 style="color: var(--danger); font-size: 0.8rem; margin-bottom: 15px;">💸 SAÍDAS DESTE MÊS</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th width="15%">Data</th>
+                    <th width="30%">Setor</th>
+                    <th width="20%">Valor</th>
+                    <th width="30%">Descrição</th>
+                    <th width="5%"></th>
+                </tr>
+            </thead>
+            <tbody id="lista-gastos"></tbody>
+        </table>
+        <button class="btn-add btn-gasto" onclick="adicionar('gasto')">+ Novo Gasto</button>
+    </section>
+</div>
+
+<script>
+    // Inicializa o filtro com o mês atual do sistema
+    const inputMes = document.getElementById('filtro-mes');
+    if (!inputMes.value) {
+        inputMes.value = new Date().toISOString().substring(0, 7);
+    }
+
+    let transacoes = JSON.parse(localStorage.getItem('db_financeiro_v7')) || [];
+
+    function salvar() {
+        localStorage.setItem('db_financeiro_v7', JSON.stringify(transacoes));
+        atualizarResumo();
+    }
+
+    function adicionar(tipo) {
+        // Quando adiciona, ele já pega o primeiro dia do mês que está filtrado
+        const dataPadrao = inputMes.value + "-01";
+        
+        transacoes.push({
+            id: Date.now(),
+            tipo: tipo,
+            data: dataPadrao,
+            nome: '',
+            valor: 0,
+            desc: ''
+        });
+        renderizar();
+    }
+
+    function deletar(id) {
+        transacoes = transacoes.filter(t => t.id !== id);
+        renderizar();
+    }
+
+    function editar(id, campo, valor) {
+        const item = transacoes.find(t => t.id === id);
+        if (item) {
+            item[campo] = campo === 'valor' ? Number(valor) : valor;
+            salvar();
+        }
+    }
+
+    function atualizarResumo() {
+        const mesAtual = inputMes.value;
+        const filtrados = transacoes.filter(t => t.data.startsWith(mesAtual));
+
+        const ganhos = filtrados.reduce((acc, t) => t.tipo === 'ganho' ? acc + t.valor : acc, 0);
+        const gastos = filtrados.reduce((acc, t) => t.tipo === 'gasto' ? acc + t.valor : acc, 0);
+        const saldo = ganhos - gastos;
+
+        document.getElementById('resumo-ganhos').textContent = 'R$ ' + ganhos.toLocaleString('pt-BR');
+        document.getElementById('resumo-gastos').textContent = 'R$ ' + gastos.toLocaleString('pt-BR');
+        document.getElementById('resumo-saldo').textContent = 'R$ ' + saldo.toLocaleString('pt-BR');
+        document.getElementById('resumo-saldo').style.color = saldo >= 0 ? 'var(--secondary)' : 'var(--danger)';
+    }
+
+    function renderizar() {
+        const htmlGanhos = document.getElementById('lista-ganhos');
+        const htmlGastos = document.getElementById('lista-gastos');
+        const mesSelecionado = inputMes.value;
+
+        htmlGanhos.innerHTML = '';
+        htmlGastos.innerHTML = '';
+
+        // Filtra apenas o que pertence ao mês selecionado
+        const filtrados = transacoes.filter(t => t.data.startsWith(mesSelecionado));
+        
+        // Ordena por dia
+        filtrados.sort((a, b) => new Date(b.data) - new Date(a.data));
+
+        filtrados.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input type="date" class="table-input" value="${item.data}" oninput="editar(${item.id}, 'data', this.value)"></td>
+                <td><input type="text" class="table-input" value="${item.nome}" placeholder="Nome..." oninput="editar(${item.id}, 'nome', this.value)"></td>
+                <td><input type="number" class="table-input" style="font-weight:bold" value="${item.valor}" oninput="editar(${item.id}, 'valor', this.value)"></td>
+                <td><input type="text" class="table-input" value="${item.desc}" placeholder="Descrição..." oninput="editar(${item.id}, 'desc', this.value)"></td>
+                <td><button class="btn-del" onclick="deletar(${item.id})">&times;</button></td>
+            `;
+
+            if (item.tipo === 'ganho') htmlGanhos.appendChild(tr);
+            else htmlGastos.appendChild(tr);
+        });
+
+        if (htmlGanhos.innerHTML === '') htmlGanhos.innerHTML = '<tr><td colspan="5" class="empty-msg">Nenhuma entrada neste mês</td></tr>';
+        if (htmlGastos.innerHTML === '') htmlGastos.innerHTML = '<tr><td colspan="5" class="empty-msg">Nenhuma saída neste mês</td></tr>';
+
+        atualizarResumo();
+        salvar();
+    }
+
+    renderizar();
+</script>
+
+</body>
+</html>
